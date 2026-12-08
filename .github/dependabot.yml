@@ -7,3 +7,5 @@ updates:
       day: "sunday"
     labels:
       - "dependencies"
+    assignees:
+      - "TylerAkins"
