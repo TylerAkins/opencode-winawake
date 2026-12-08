@@ -1,0 +1,56 @@
+name: Test
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "stable"
+          check-latest: true
+
+      - name: Show tool versions
+        shell: pwsh
+        run: |
+          Write-Host "::group::Tool versions"
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Node: $(node --version)"
+          Write-Host "npm:  $(npm --version)"
+          Write-Host "Go:   $(go version)"
+          Write-Host "::endgroup::"
+
+      - name: Run Node tests
+        shell: pwsh
+        run: |
+          Write-Host "::group::Node tests (node --test)"
+          $ErrorActionPreference = 'Stop'
+          node --test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Node tests passed"
+          Write-Host "::endgroup::"
+
+      - name: Run Go checks
+        shell: pwsh
+        run: |
+          Write-Host "::group::Go checks (go test -v ./...)"
+          $ErrorActionPreference = 'Stop'
+          go test -v ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Go checks passed"
+          Write-Host "::endgroup::"

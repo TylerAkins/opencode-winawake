@@ -21,6 +21,7 @@ The plugin sets `ES_SYSTEM_REQUIRED | ES_CONTINUOUS` only. It does not set `ES_D
 - OpenCode v2 (plugin API with `ctx.event.subscribe`)
 - PowerShell (`powershell.exe`) available on PATH
 - Node.js 18+ (for running tests locally) — install via [mise](https://mise.jdx.dev) (`mise install`) or any Node manager
+- Go (latest stable, for the `go test ./...` checks in Verification below)
 
 ## Installation
 
@@ -34,7 +35,7 @@ opencode plugin add github:TylerAkins/opencode-winawake
 opencode service restart
 ```
 
-This works for every project.
+This works for every project. To update later, run `opencode plugin update`.
 </details>
 
 <details>
@@ -90,7 +91,7 @@ Manual smoke check on Windows:
 
 ## Troubleshooting
 
-- **Plugin has no effect:** Confirm you are on Windows and OpenCode v2. Check that the plugin path in `opencode.jsonc` points to this directory.
+- **Plugin has no effect:** Confirm you are on Windows and OpenCode v2, and that the plugin is installed. Console installs show in `opencode plugin list`; manual installs need their path in `opencode.jsonc`.
 - **Sleep still happens:** Some systems ignore sleep prevention due to Group Policy, power plan settings, or a forced sleep/hibernate policy. Also check that no other management tool is overriding power settings.
 - **Display turns off:** This is expected. The plugin prevents system sleep only.
 - **Machine stays awake:** Make sure the session actually finished. If the issue persists, remove the plugin and restart OpenCode. The helper process also exits automatically when the OpenCode process exits.
@@ -101,7 +102,3 @@ Manual smoke check on Windows:
 - Windows only. On other platforms the plugin does nothing.
 - Prevents system sleep, not hibernation policies enforced by the OS or administrator settings.
 - Uses a PowerShell helper process because the OpenCode plugin runtime is JavaScript.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
