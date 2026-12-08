@@ -4,6 +4,15 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "**.mjs"
+      - "**.js"
+      - "**.go"
+      - "**.json"
+      - "go.mod"
+      - "go.sum"
+      - "mise.toml"
+      - ".github/workflows/**"
 
 permissions:
   contents: write

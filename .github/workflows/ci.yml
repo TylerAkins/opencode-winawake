@@ -3,7 +3,26 @@ name: CI
 on:
   push:
     branches: ["**"]
+    paths:
+      - "**.mjs"
+      - "**.js"
+      - "**.go"
+      - "**.json"
+      - "go.mod"
+      - "go.sum"
+      - "mise.toml"
+      - ".github/workflows/**"
   pull_request:
+    branches: ["**"]
+    paths:
+      - "**.mjs"
+      - "**.js"
+      - "**.go"
+      - "**.json"
+      - "go.mod"
+      - "go.sum"
+      - "mise.toml"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
