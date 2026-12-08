@@ -209,8 +209,10 @@ test("holder crash triggers respawn while session active", () => {
 });
 
 test("max respawn attempts stops retrying after repeated holder exits", () => {
+  const timers = fakeTimers();
   let spawned = 0;
   let child;
+  const logs = [];
   const c = new KeepAwakeController({
     platform: "win32",
     pid: 123,
@@ -221,24 +223,25 @@ test("max respawn attempts stops retrying after repeated holder exits", () => {
       return child;
     },
     killHolder: (h) => { h.kill(); },
-    log: () => {},
+    log: (message) => { logs.push(message); },
+    setTimeout: timers.setTimeout,
+    clearTimeout: timers.clearTimeout,
   });
 
   c.acquire("s1");
 
-  // Drive holder exits. Clearing the timer and calling _ensureHolder stands
-  // in for the respawn timer firing, without waiting out the real delays.
+  // Drive holder exits through the respawn timers without real waiting.
   for (let i = 0; i < 10; i++) {
     child.exitCode = 1;
     child.emit("exit", 1);
-    if (!c.respawnTimer) break;
-    c._clearRespawnTimer();
-    c._ensureHolder();
+    if (timers.pending.size === 0) break;
+    timers.runAll();
   }
 
   assert.equal(spawned, 4);
-  assert.equal(c.respawnTimer, null);
+  assert.equal(timers.pending.size, 0);
   assert.equal(c.holding, false);
+  assert.ok(logs.some((message) => message.includes("too many times")));
 });
 
 test("holder spawn error stops holding and schedules respawn", () => {
@@ -278,6 +281,73 @@ test("keep-awake flags include continuous and system required", () => {
   assert.equal(KEEP_AWAKE_FLAGS, ES_CONTINUOUS + ES_SYSTEM_REQUIRED);
 });
 
+test("malformed events are ignored", () => {
+  let spawned = 0;
+  const { controller, handleEvent } = createWinAwake({
+    platform: "win32",
+    pid: 1,
+    spawnHolder: () => { spawned++; return fakeChild(); },
+    killHolder: (h) => h.kill(),
+    log: () => {},
+  });
+
+  handleEvent(undefined);
+  handleEvent(null);
+  handleEvent({});
+  handleEvent({ type: "session.execution.started" });
+  handleEvent({ type: "session.execution.started", data: {} });
+  handleEvent({ type: "session.execution.started", data: { sessionID: 123 } });
+  handleEvent({ type: "session.execution.started", data: { sessionID: "" } });
+  handleEvent({ type: "unknown.type", data: { sessionID: "s1" } });
+  assert.equal(controller.activeCount, 0);
+  assert.equal(spawned, 0);
+});
+
+test("null holder schedules a respawn", () => {
+  const timers = fakeTimers();
+  let spawned = 0;
+  const logs = [];
+  const c = new KeepAwakeController({
+    platform: "win32",
+    pid: 1,
+    spawnHolder: () => { spawned++; return null; },
+    log: (message) => { logs.push(message); },
+    setTimeout: timers.setTimeout,
+    clearTimeout: timers.clearTimeout,
+  });
+
+  c.acquire("s1");
+  assert.equal(spawned, 1);
+  assert.equal(c.holding, false);
+  assert.equal(timers.pending.size, 1);
+  assert.ok(logs.some((message) => message.includes("holder not created")));
+  timers.runAll();
+  assert.equal(spawned, 2);
+  c.releaseAll();
+});
+
+test("throwing spawnHolder schedules a respawn", () => {
+  const timers = fakeTimers();
+  let spawned = 0;
+  const logs = [];
+  const c = new KeepAwakeController({
+    platform: "win32",
+    pid: 1,
+    spawnHolder: () => { spawned++; throw new Error("spawn failed"); },
+    log: (message) => { logs.push(message); },
+    setTimeout: timers.setTimeout,
+    clearTimeout: timers.clearTimeout,
+  });
+
+  c.acquire("s1");
+  assert.equal(spawned, 1);
+  assert.equal(c.holding, false);
+  assert.equal(timers.pending.size, 1);
+  assert.ok(logs.some((message) => message.includes("failed to enable keep-awake")));
+  timers.runAll();
+  assert.equal(spawned, 2);
+  c.releaseAll();
+});
 test("holder script guards recycled PIDs and checks the API result", () => {
   const script = buildPowerShellScript(4242);
   assert.match(script, /Get-Process -Id 4242/);

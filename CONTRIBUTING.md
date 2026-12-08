@@ -26,6 +26,10 @@ go test ./...
 mise x -- node --test
 ```
 
+`OPENCODE_WINAWAKE_PLATFORM=win32` is a test-only override so the subscribe
+path runs on any OS. Production never sets it; platform support stays
+Windows-only.
+
 ## Pull requests
 
 - Describe the problem and the change.

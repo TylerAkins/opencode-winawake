@@ -3,6 +3,8 @@ import { createWinAwake } from "./lib/winawake.mjs";
 export default {
   id: "opencode-winawake",
   async setup(ctx) {
+    // Test-only override so the subscribe path runs on any OS.
+    // Production never sets this; platform support stays Windows-only.
     const platform = process.env.OPENCODE_WINAWAKE_PLATFORM ?? process.platform;
     if (platform !== "win32") return;
 
@@ -14,7 +16,13 @@ export default {
       }
     };
 
-    const { controller, handleEvent } = createWinAwake({ log, platform });
+    const { controller, handleEvent } = createWinAwake({
+      log,
+      platform,
+      // Test seam. Production never sets plugin options; tests pass fakes.
+      spawnHolder: ctx.options?.spawnHolder,
+      killHolder: ctx.options?.killHolder,
+    });
 
     const subscribe = ctx?.event?.subscribe;
     if (typeof subscribe !== "function") {
