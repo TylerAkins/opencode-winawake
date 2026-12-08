@@ -15,14 +15,15 @@ Thanks for your interest in improving `opencode-winawake`.
 Requirements:
 
 - Windows for end-to-end manual verification
-- Node.js 18+ (for tests)
+- Node.js 18+ (for tests) — install via [mise](https://mise.jdx.dev) (`mise install`)
 - Go (latest stable) for the CI/tooling check used by this repository
 
 Run tests:
 
 ```powershell
-node --test
+mise install
 go test ./...
+mise x -- node --test
 ```
 
 ## Pull requests

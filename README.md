@@ -20,7 +20,7 @@ The plugin sets `ES_SYSTEM_REQUIRED | ES_CONTINUOUS` only. It does not set `ES_D
 - Windows
 - OpenCode v2 (plugin API with `ctx.event.subscribe`)
 - PowerShell (`powershell.exe`) available on PATH
-- Node.js 18+ (for running tests locally)
+- Node.js 18+ (for running tests locally) — install via [mise](https://mise.jdx.dev) (`mise install`) or any Node manager
 
 ## Installation
 
@@ -48,10 +48,17 @@ When an OpenCode session starts work, Windows sleep is prevented. When no sessio
 
 ## Verification
 
+Install tools with [mise](https://mise.jdx.dev):
+
+```powershell
+mise install
+```
+
 Run the automated checks:
 
 ```powershell
 go test ./...
+mise x -- node --test
 ```
 
 Node-based unit tests are included for the event/controller logic (`node --test`). CI runs them on Windows.
