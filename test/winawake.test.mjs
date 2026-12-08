@@ -173,28 +173,70 @@ test("holder crash triggers respawn while session active", async () => {
 
   assert.equal(spawned, 2);
   assert.equal(c.holding, true);
+  // One unexpected exit is counted; releasing all sessions resets the count.
+  assert.equal(c.respawnFailures, 1);
+  c.releaseAll();
   assert.equal(c.respawnFailures, 0);
 });
 
-test("max respawn attempts stops retrying", () => {
+test("max respawn attempts stops retrying after repeated holder exits", () => {
+  let spawned = 0;
+  let child;
   const c = new KeepAwakeController({
     platform: "win32",
     pid: 123,
-    spawnHolder: () => null,
+    maxRespawnAttempts: 3,
+    spawnHolder: () => {
+      spawned++;
+      child = fakeChild();
+      return child;
+    },
     killHolder: (h) => { h.kill(); },
     log: () => {},
   });
 
   c.acquire("s1");
-  assert.equal(c.activeCount, 1);
 
-  // _ensureHolder() on acquire schedules a respawn timer on failure; clear it.
-  c._clearRespawnTimer();
+  // Drive holder exits. Clearing the timer and calling _ensureHolder stands
+  // in for the respawn timer firing, without waiting out the real delays.
+  for (let i = 0; i < 10; i++) {
+    child.exitCode = 1;
+    child.emit("exit", 1);
+    if (!c.respawnTimer) break;
+    c._clearRespawnTimer();
+    c._ensureHolder();
+  }
 
-  // Simulate max consecutive failures reached.
-  c.respawnFailures = c.maxRespawnAttempts;
-  c._scheduleRespawn();
+  assert.equal(spawned, 4);
   assert.equal(c.respawnTimer, null);
+  assert.equal(c.holding, false);
+});
+
+test("holder spawn error stops holding and schedules respawn", async () => {
+  let spawned = 0;
+  let child;
+  const c = new KeepAwakeController({
+    platform: "win32",
+    pid: 123,
+    spawnHolder: () => {
+      spawned++;
+      child = fakeChild();
+      return child;
+    },
+    killHolder: (h) => { h.kill(); },
+    log: () => {},
+  });
+
+  c.acquire("s1");
+  assert.equal(c.holding, true);
+
+  child.emit("error", new Error("spawn powershell.exe ENOENT"));
+  assert.equal(c.holding, false);
+
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(spawned, 2);
+  assert.equal(c.holding, true);
+  c.releaseAll();
 });
 
 test("keep-awake flags include continuous and system required", () => {
