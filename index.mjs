@@ -56,13 +56,11 @@ export default {
 
     const onSigint = () => {
       cleanup();
-      process.off("SIGINT", onSigint);
-      process.kill(process.pid, "SIGINT");
+      process.exit(130);
     };
     const onSigterm = () => {
       cleanup();
-      process.off("SIGTERM", onSigterm);
-      process.kill(process.pid, "SIGTERM");
+      process.exit(143);
     };
 
     process.once("exit", cleanup);
