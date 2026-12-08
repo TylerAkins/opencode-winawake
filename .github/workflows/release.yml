@@ -1,18 +1,7 @@
 name: Release
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "**.mjs"
-      - "**.js"
-      - "**.go"
-      - "**.json"
-      - "go.mod"
-      - "go.sum"
-      - "mise.toml"
-      - ".github/workflows/**"
+  workflow_dispatch:
 
 permissions:
   contents: write

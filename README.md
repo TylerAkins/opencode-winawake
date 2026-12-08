@@ -101,3 +101,7 @@ Manual smoke check on Windows:
 - Windows only. On other platforms the plugin does nothing.
 - Prevents system sleep, not hibernation policies enforced by the OS or administrator settings.
 - Uses a PowerShell helper process because the OpenCode plugin runtime is JavaScript.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
