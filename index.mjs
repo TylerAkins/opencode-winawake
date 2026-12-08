@@ -3,7 +3,10 @@ import { createWinAwake } from "./lib/winawake.mjs";
 export default {
   id: "opencode-winawake",
   async setup(ctx) {
-    if (process.platform !== "win32") return;
+    // Test-only override so the subscribe path runs on any OS.
+    // Production never sets this; platform support stays Windows-only.
+    const platform = process.env.OPENCODE_WINAWAKE_PLATFORM ?? process.platform;
+    if (platform !== "win32") return;
 
     const log = (message) => {
       try {
@@ -13,38 +16,44 @@ export default {
       }
     };
 
-    const { controller, handleEvent } = createWinAwake({ log });
-    const abort = new AbortController();
+    const { controller, handleEvent } = createWinAwake({
+      log,
+      platform,
+      // Test seam. Production never sets plugin options; tests pass fakes.
+      spawnHolder: ctx.options?.spawnHolder,
+      killHolder: ctx.options?.killHolder,
+    });
 
     const subscribe = ctx?.event?.subscribe;
-    if (typeof subscribe === "function") {
-      void (async () => {
-        try {
-          for await (const event of subscribe.call(ctx.event, {
-            signal: abort.signal,
-            types: [
-              "session.execution.started",
-              "session.execution.succeeded",
-              "session.execution.failed",
-              "session.execution.interrupted",
-              "session.idle",
-              "session.deleted",
-              "location.shutdown",
-            ],
-          })) {
-            handleEvent(event);
-          }
-        } catch (err) {
-          if (!abort.signal.aborted) {
-            log("event subscription ended unexpectedly: " + (err?.message ?? err));
-            controller.releaseAll();
-          }
-        }
-      })();
-    } else {
+    if (typeof subscribe !== "function") {
       log("ctx.event.subscribe is unavailable; plugin is inactive");
       return () => {};
     }
+
+    const abort = new AbortController();
+    void (async () => {
+      try {
+        for await (const event of subscribe.call(ctx.event, {
+          signal: abort.signal,
+          types: [
+            "session.execution.started",
+            "session.execution.succeeded",
+            "session.execution.failed",
+            "session.execution.interrupted",
+            "session.idle",
+            "session.deleted",
+            "location.shutdown",
+          ],
+        })) {
+          handleEvent(event);
+        }
+      } catch (err) {
+        if (!abort.signal.aborted) {
+          log("event subscription ended unexpectedly: " + (err?.message ?? err));
+          controller.releaseAll();
+        }
+      }
+    })();
 
     let cleaned = false;
     const cleanup = () => {
@@ -54,25 +63,10 @@ export default {
       controller.releaseAll();
     };
 
-    const onSigint = () => {
-      cleanup();
-      process.exit(130);
-    };
-    const onSigterm = () => {
-      cleanup();
-      process.exit(143);
-    };
-
     process.once("exit", cleanup);
-    process.once("beforeExit", cleanup);
-    process.once("SIGINT", onSigint);
-    process.once("SIGTERM", onSigterm);
 
     return () => {
       process.off("exit", cleanup);
-      process.off("beforeExit", cleanup);
-      process.off("SIGINT", onSigint);
-      process.off("SIGTERM", onSigterm);
       cleanup();
     };
   },

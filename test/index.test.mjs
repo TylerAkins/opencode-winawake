@@ -12,15 +12,37 @@ const EXPECTED_TYPES = [
   "location.shutdown",
 ];
 
-const win32Only = { skip: process.platform !== "win32" };
+test.before(() => {
+  process.env.OPENCODE_WINAWAKE_PLATFORM = "win32";
+});
+
+test.after(() => {
+  delete process.env.OPENCODE_WINAWAKE_PLATFORM;
+});
 
 test("plugin id is opencode-winawake", () => {
   assert.equal(plugin.id, "opencode-winawake");
 });
 
-test("setup subscribes to session events and teardown aborts", win32Only, async () => {
+function fakeHolder() {
+  const handlers = {};
+  return {
+    exitCode: null,
+    killed: false,
+    on(event, fn) { handlers[event] = fn; },
+    kill() { this.killed = true; this.exitCode = 0; },
+  };
+}
+
+test("setup subscribes to session events and teardown aborts", async () => {
   let captured;
+  let spawned = 0;
+  let killed = 0;
   const ctx = {
+    options: {
+      spawnHolder: () => { spawned++; return fakeHolder(); },
+      killHolder: (h) => { killed++; h.kill(); },
+    },
     event: {
       subscribe: async function* (options) {
         captured = options;
@@ -39,12 +61,15 @@ test("setup subscribes to session events and teardown aborts", win32Only, async 
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.deepEqual([...captured.types].sort(), [...EXPECTED_TYPES].sort());
   assert.equal(captured.signal.aborted, false);
+  // Hermetic holder: started acquires, idle releases, no real powershell.
+  assert.equal(spawned, 1);
+  assert.equal(killed, 1);
 
   cleanup();
   assert.equal(captured.signal.aborted, true);
 });
 
-test("setup without subscribe returns a no-op teardown", win32Only, async () => {
+test("setup without subscribe returns a no-op teardown", async () => {
   const cleanup = await plugin.setup({ event: {} });
   assert.equal(typeof cleanup, "function");
   cleanup();
