@@ -24,6 +24,22 @@ The plugin sets `ES_SYSTEM_REQUIRED | ES_CONTINUOUS` only. It does not set `ES_D
 
 ## Installation
 
+<details>
+<summary>Console (global)</summary>
+
+Install from GitHub with the OpenCode CLI:
+
+```powershell
+opencode plugin add github:TylerAkins/opencode-winawake
+opencode service restart
+```
+
+This works for every project.
+</details>
+
+<details>
+<summary>Manual (project-local)</summary>
+
 1. Clone or copy this repository to a local directory.
 2. Add the plugin directory to your OpenCode config (`opencode.jsonc`):
 
@@ -36,18 +52,8 @@ The plugin sets `ES_SYSTEM_REQUIRED | ES_CONTINUOUS` only. It does not set `ES_D
 }
 ```
 
-You can also place the plugin under a discovered `.opencode/plugins/` directory if you prefer project-local plugin discovery.
-
-## Console install
-
-Install globally from GitHub with the OpenCode CLI:
-
-```powershell
-opencode plugin add github:TylerAkins/opencode-winawake
-opencode service restart
-```
-
-This works for every project. For project-local use, add the local plugin path to `opencode.jsonc` instead (see Installation above).
+Or place the plugin under a discovered `.opencode/plugins/` directory.
+</details>
 
 After updating config, OpenCode reloads watched config automatically. If needed, restart OpenCode.
 
