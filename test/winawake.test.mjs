@@ -142,6 +142,61 @@ test("delete and idle events clear session", () => {
   assert.equal(controller.activeCount, 0);
 });
 
+test("holder crash triggers respawn while session active", async () => {
+  let spawned = 0;
+  let child;
+  const c = new KeepAwakeController({
+    platform: "win32",
+    pid: 123,
+    spawnHolder: () => {
+      spawned++;
+      child = fakeChild();
+      return child;
+    },
+    killHolder: (h) => { h.kill(); },
+    log: () => {},
+  });
+
+  c.acquire("s1");
+  assert.equal(c.activeCount, 1);
+  assert.equal(spawned, 1);
+  assert.equal(c.holding, true);
+
+  // Simulate the PowerShell holder crashing while a session is active.
+  child.exitCode = 1;
+  child.emit("exit", 1);
+  assert.equal(c.holding, false);
+  assert.equal(c.holder, null);
+
+  // Wait for the initial 1s respawn timer to fire.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+
+  assert.equal(spawned, 2);
+  assert.equal(c.holding, true);
+  assert.equal(c.respawnFailures, 0);
+});
+
+test("max respawn attempts stops retrying", () => {
+  const c = new KeepAwakeController({
+    platform: "win32",
+    pid: 123,
+    spawnHolder: () => null,
+    killHolder: (h) => { h.kill(); },
+    log: () => {},
+  });
+
+  c.acquire("s1");
+  assert.equal(c.activeCount, 1);
+
+  // _ensureHolder() on acquire schedules a respawn timer on failure; clear it.
+  c._clearRespawnTimer();
+
+  // Simulate max consecutive failures reached.
+  c.respawnFailures = c.maxRespawnAttempts;
+  c._scheduleRespawn();
+  assert.equal(c.respawnTimer, null);
+});
+
 test("keep-awake flags include continuous and system required", () => {
   assert.equal((KEEP_AWAKE_FLAGS & ES_CONTINUOUS) !== 0, true);
   assert.equal((KEEP_AWAKE_FLAGS & ES_SYSTEM_REQUIRED) !== 0, true);
