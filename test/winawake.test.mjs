@@ -1,16 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createWinAwake, KeepAwakeController, KEEP_AWAKE_FLAGS, ES_CONTINUOUS, ES_SYSTEM_REQUIRED } from "../lib/winawake.mjs";
+import { createWinAwake, KeepAwakeController, KEEP_AWAKE_FLAGS, ES_CONTINUOUS, ES_SYSTEM_REQUIRED, buildPowerShellScript } from "../lib/winawake.mjs";
 
 function fakeChild() {
   const handlers = {};
   return {
     exitCode: null,
     killed: false,
+    stderr: { on() {} },
     on(event, fn) { handlers[event] = fn; },
     emit(event, ...args) { handlers[event]?.(...args); },
     kill() { this.killed = true; this.exitCode = 0; this.emit("exit", 0); },
   };
+}
+
+function fakeTimers() {
+  const pending = new Map();
+  let nextId = 1;
+  const setTimeout = (fn, delay) => {
+    const id = nextId++;
+    const timer = {
+      id,
+      delay,
+      fn,
+      unref() { return timer; },
+    };
+    pending.set(id, timer);
+    return timer;
+  };
+  const clearTimeout = (timer) => {
+    if (timer && typeof timer === "object" && "id" in timer) pending.delete(timer.id);
+  };
+  const runAll = () => {
+    const timers = [...pending.values()].sort((a, b) => a.delay - b.delay);
+    pending.clear();
+    for (const t of timers) t.fn();
+  };
+  return { setTimeout, clearTimeout, pending, runAll };
 }
 
 test("acquires and releases around execution lifecycle", () => {
@@ -142,7 +168,8 @@ test("delete and idle events clear session", () => {
   assert.equal(controller.activeCount, 0);
 });
 
-test("holder crash triggers respawn while session active", async () => {
+test("holder crash triggers respawn while session active", () => {
+  const timers = fakeTimers();
   let spawned = 0;
   let child;
   const c = new KeepAwakeController({
@@ -155,6 +182,8 @@ test("holder crash triggers respawn while session active", async () => {
     },
     killHolder: (h) => { h.kill(); },
     log: () => {},
+    setTimeout: timers.setTimeout,
+    clearTimeout: timers.clearTimeout,
   });
 
   c.acquire("s1");
@@ -168,8 +197,8 @@ test("holder crash triggers respawn while session active", async () => {
   assert.equal(c.holding, false);
   assert.equal(c.holder, null);
 
-  // Wait for the initial 1s respawn timer to fire.
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(timers.pending.size, 1);
+  timers.runAll();
 
   assert.equal(spawned, 2);
   assert.equal(c.holding, true);
@@ -212,7 +241,8 @@ test("max respawn attempts stops retrying after repeated holder exits", () => {
   assert.equal(c.holding, false);
 });
 
-test("holder spawn error stops holding and schedules respawn", async () => {
+test("holder spawn error stops holding and schedules respawn", () => {
+  const timers = fakeTimers();
   let spawned = 0;
   let child;
   const c = new KeepAwakeController({
@@ -225,6 +255,8 @@ test("holder spawn error stops holding and schedules respawn", async () => {
     },
     killHolder: (h) => { h.kill(); },
     log: () => {},
+    setTimeout: timers.setTimeout,
+    clearTimeout: timers.clearTimeout,
   });
 
   c.acquire("s1");
@@ -233,7 +265,8 @@ test("holder spawn error stops holding and schedules respawn", async () => {
   child.emit("error", new Error("spawn powershell.exe ENOENT"));
   assert.equal(c.holding, false);
 
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(timers.pending.size, 1);
+  timers.runAll();
   assert.equal(spawned, 2);
   assert.equal(c.holding, true);
   c.releaseAll();
@@ -243,4 +276,42 @@ test("keep-awake flags include continuous and system required", () => {
   assert.equal((KEEP_AWAKE_FLAGS & ES_CONTINUOUS) !== 0, true);
   assert.equal((KEEP_AWAKE_FLAGS & ES_SYSTEM_REQUIRED) !== 0, true);
   assert.equal(KEEP_AWAKE_FLAGS, ES_CONTINUOUS + ES_SYSTEM_REQUIRED);
+});
+
+test("holder script guards recycled PIDs and checks the API result", () => {
+  const script = buildPowerShellScript(4242);
+  assert.match(script, /Get-Process -Id 4242/);
+  assert.match(script, /StartTime/);
+  assert.match(script, /SetThreadExecutionState/);
+  assert.match(script, /\$prev -eq 0/);
+  assert.equal(script.includes("ES_DISPLAY_REQUIRED"), false);
+});
+
+test("holder stderr output is logged", () => {
+  const logs = [];
+  let stderrHandler;
+  const child = fakeChild();
+  child.stderr = { on: (_event, fn) => { stderrHandler = fn; } };
+  const c = new KeepAwakeController({
+    platform: "win32",
+    pid: 1,
+    spawnHolder: () => child,
+    killHolder: (h) => h.kill(),
+    log: (message) => { logs.push(message); },
+  });
+
+  c.acquire("s1");
+  assert.ok(typeof stderrHandler === "function");
+  stderrHandler(Buffer.from("SetThreadExecutionState failed\n"));
+  assert.ok(logs.some((message) => message.includes("stderr") && message.includes("SetThreadExecutionState failed")));
+  c.releaseAll();
+});
+
+test("respawn delay backs off and is capped", () => {
+  const c = new KeepAwakeController({ platform: "win32", pid: 1, log: () => {} });
+  assert.equal(c.respawnDelay(), 1000);
+  c.respawnFailures = 1;
+  assert.equal(c.respawnDelay(), 2000);
+  c.respawnFailures = 10;
+  assert.equal(c.respawnDelay(), 30000);
 });

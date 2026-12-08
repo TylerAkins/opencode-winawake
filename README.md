@@ -94,7 +94,7 @@ Manual smoke check on Windows:
 - **Plugin has no effect:** Confirm you are on Windows and OpenCode v2, and that the plugin is installed. Console installs show in `opencode plugin list`; manual installs need their path in `opencode.jsonc`.
 - **Sleep still happens:** Some systems ignore sleep prevention due to Group Policy, power plan settings, or a forced sleep/hibernate policy. Also check that no other management tool is overriding power settings.
 - **Display turns off:** This is expected. The plugin prevents system sleep only.
-- **Machine stays awake:** Make sure the session actually finished. If the issue persists, remove the plugin and restart OpenCode. The helper process also exits automatically when the OpenCode process exits.
+- **Machine stays awake:** Make sure the session actually finished. If the issue persists, remove the plugin and restart OpenCode. The helper process also exits automatically when the OpenCode process exits. If OpenCode was killed, you can also stop the hidden `powershell.exe` helper directly; the keep-awake request clears with it.
 - **PowerShell execution policy errors:** The plugin launches PowerShell with `-ExecutionPolicy Bypass` for its own helper process only.
 
 ## Limitations
@@ -102,3 +102,4 @@ Manual smoke check on Windows:
 - Windows only. On other platforms the plugin does nothing.
 - Prevents system sleep, not hibernation policies enforced by the OS or administrator settings.
 - Uses a PowerShell helper process because the OpenCode plugin runtime is JavaScript.
+- Holder identity is parent PID plus `Process.StartTime` captured inside the helper at startup and rechecked every 5 seconds. Tail risk: if OpenCode exits and Windows reuses its PID before the helper first runs `Get-Process`, the helper may track the wrong process and hold `ES_SYSTEM_REQUIRED` until that PID exits. Accepted because it needs an exact PID collision inside holder startup; normal shutdown still kills the holder via cleanup.

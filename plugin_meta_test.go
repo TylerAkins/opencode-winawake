@@ -34,6 +34,7 @@ func TestPluginContainsRequiredBehavior(t *testing.T) {
 		"SetThreadExecutionState",
 		"ES_SYSTEM_REQUIRED",
 		"ES_CONTINUOUS",
+		"StartTime",
 		"session.execution.started",
 		"session.execution.succeeded",
 		"session.execution.failed",
@@ -45,6 +46,9 @@ func TestPluginContainsRequiredBehavior(t *testing.T) {
 		if !strings.Contains(s, c) {
 			t.Fatalf("expected %q in lib/winawake.mjs", c)
 		}
+	}
+	if strings.Contains(s, "ES_DISPLAY_REQUIRED") {
+		t.Fatalf("lib/winawake.mjs must not request ES_DISPLAY_REQUIRED")
 	}
 }
 

@@ -12,7 +12,15 @@ const EXPECTED_TYPES = [
   "location.shutdown",
 ];
 
-const win32Only = { skip: process.platform !== "win32" };
+const win32Only = { skip: false };
+
+test.before(() => {
+  process.env.OPENCODE_WINAWAKE_PLATFORM = "win32";
+});
+
+test.after(() => {
+  delete process.env.OPENCODE_WINAWAKE_PLATFORM;
+});
 
 test("plugin id is opencode-winawake", () => {
   assert.equal(plugin.id, "opencode-winawake");
