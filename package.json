@@ -1,0 +1,31 @@
+{
+  "name": "opencode-winawake",
+  "version": "0.1.0",
+  "description": "Windows-only OpenCode V2 plugin that prevents system sleep while sessions are working.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "lib",
+    "README.md",
+    "LICENSE",
+    "CONTRIBUTING.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "windows",
+    "sleep",
+    "power"
+  ],
+  "license": "MIT"
+}

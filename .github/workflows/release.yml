@@ -1,0 +1,122 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test before release (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+
+      - name: Setup Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "stable"
+          check-latest: true
+
+      - name: Show tool versions
+        shell: pwsh
+        run: |
+          Write-Host "::group::Tool versions"
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Node: $(node --version)"
+          Write-Host "npm:  $(npm --version)"
+          Write-Host "Go:   $(go version)"
+          Write-Host "::endgroup::"
+
+      - name: Run Node tests
+        shell: pwsh
+        run: |
+          Write-Host "::group::Node tests (node --test)"
+          $ErrorActionPreference = 'Stop'
+          node --test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Node tests passed"
+          Write-Host "::endgroup::"
+
+      - name: Run Go checks
+        shell: pwsh
+        run: |
+          Write-Host "::group::Go checks (go test -v ./...)"
+          $ErrorActionPreference = 'Stop'
+          go test -v ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Go checks passed"
+          Write-Host "::endgroup::"
+
+  release:
+    name: Tag and publish release
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine next semantic version
+        id: version
+        shell: bash
+        run: |
+          echo "::group::Determine next semantic version"
+          set -euo pipefail
+          echo "Finding latest semantic version tag"
+          latest_tag="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
+          if [ -z "$latest_tag" ]; then
+            next_tag="v0.1.0"
+            echo "No existing semantic version tag found. Starting at ${next_tag}."
+          else
+            version="${latest_tag#v}"
+            IFS='.' read -r major minor patch <<< "$version"
+            patch=$((patch + 1))
+            next_tag="v${major}.${minor}.${patch}"
+            echo "Latest tag: ${latest_tag}"
+            echo "Next tag:   ${next_tag}"
+          fi
+
+          if git rev-parse "$next_tag" >/dev/null 2>&1; then
+            echo "Tag $next_tag already exists" >&2
+            exit 1
+          fi
+
+          echo "latest_tag=$latest_tag" >> "$GITHUB_OUTPUT"
+          echo "next_tag=$next_tag" >> "$GITHUB_OUTPUT"
+          echo "::endgroup::"
+
+      - name: Create and push tag
+        shell: bash
+        run: |
+          echo "::group::Create and push tag"
+          set -euo pipefail
+          echo "Creating tag ${{ steps.version.outputs.next_tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "${{ steps.version.outputs.next_tag }}"
+          git push origin "${{ steps.version.outputs.next_tag }}"
+          echo "Tag pushed"
+          echo "::endgroup::"
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: ${{ steps.version.outputs.next_tag }}
+          name: ${{ steps.version.outputs.next_tag }}
+          generate_release_notes: true
+          make_latest: true

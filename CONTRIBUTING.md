@@ -1,0 +1,44 @@
+# Contributing
+
+Thanks for your interest in improving `opencode-winawake`.
+
+## Guidelines
+
+- Keep changes small and focused.
+- Preserve the plugin's minimal scope: prevent Windows system sleep while OpenCode sessions are working.
+- Avoid adding configuration, UI, or nonessential dependencies unless clearly required.
+- Add or update tests for behavior changes.
+- Update documentation when behavior or setup changes.
+
+## Development
+
+Requirements:
+
+- Windows for end-to-end manual verification
+- Node.js 18+ (for tests)
+- Go (latest stable) for the CI/tooling check used by this repository
+
+Run tests:
+
+```powershell
+node --test
+go test ./...
+```
+
+## Pull requests
+
+- Describe the problem and the change.
+- Include test results.
+- Note any Windows-specific manual verification you performed.
+- Keep commit messages clear and specific.
+
+## Reporting issues
+
+Please include:
+
+- Windows version
+- OpenCode version
+- Plugin version
+- Steps to reproduce
+- Expected and actual behavior
+- Relevant logs (redact sensitive information)

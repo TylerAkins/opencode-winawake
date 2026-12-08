@@ -1,0 +1,17 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test
+*.test
+*.out
+
+# Node
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
