@@ -15,8 +15,8 @@ Thanks for your interest in improving `opencode-winawake`.
 Requirements:
 
 - Windows for end-to-end manual verification
-- Node.js 18+ (for tests) — install via [mise](https://mise.jdx.dev) (`mise install`)
-- Go (latest stable) for the CI/tooling check used by this repository
+- Node.js LTS (for tests), installed via [mise](https://mise.jdx.dev) (`mise install`)
+- Go (latest stable), installed globally and available on PATH, for the CI/tooling check used by this repository
 
 Run tests:
 
@@ -25,6 +25,8 @@ mise install
 go test ./...
 mise x -- node --test
 ```
+
+`mise install` installs the Node.js LTS version pinned in `mise.toml`. Install Go separately with your preferred method.
 
 `OPENCODE_WINAWAKE_PLATFORM=win32` is a test-only override so the subscribe
 path runs on any OS. Production never sets it; platform support stays
